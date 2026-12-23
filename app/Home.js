@@ -45,7 +45,7 @@ export default function Home({ demo }) {
       <div className="wrap">
         <nav className="top">
           <Logo />
-          <div className="toplinks"><a href="#how">How it works</a><Link href="/terms">Terms</Link></div>
+          <div className="toplinks"><a href="#how">▶ Watch it</a><Link href="/terms">Terms</Link></div>
         </nav>
 
         <section className="hero">
@@ -77,7 +77,7 @@ export default function Home({ demo }) {
               <span>{price} →</span>
             </button>
             {err && <p className="err">{err}</p>}
-            <p className="fine">{demo ? "Demo: you'll skip straight to your link." : "Secure checkout by Stripe. Apple Pay and Google Pay work."} You get a link to send straight after.</p>
+            <p className="fine">{demo ? "Demo: you'll skip straight to your link." : "Secure checkout by Stripe. Apple Pay and Google Pay work."} You get a link to send straight after. <a href="#how">▶ Watch how it works</a></p>
           </div>
 
           <div className={`stage ${sym ? "gold" : ""}`} aria-hidden="true">
@@ -90,11 +90,19 @@ export default function Home({ demo }) {
         </section>
 
         <section className="how" id="how">
+          <div className="howgrid">
+          <figure className="vid">
+            <video src="/how-it-works.mp4" poster="/how-it-works.jpg" controls playsInline preload="metadata" />
+            <figcaption>30 seconds, start to fart. Sound on.</figcaption>
+          </figure>
+          <div>
           <h2>How it works</h2>
           <div className="steps">
             <div className="step"><b>1</b><h3>Pick a fart</h3><p>Five classics, or go big with a {money(PRODUCTS.symphony.price)} Fart Symphony played on real tunes.</p></div>
             <div className="step"><b>2</b><h3>Send the link</h3><p>Text it, WhatsApp it, DM it. They see a little box waiting for them.</p></div>
             <div className="step"><b>3</b><h3>They open it</h3><p>The lid flies off and it plays. They're now a member. Revenge costs {money(PRODUCTS.fart.price)}.</p></div>
+          </div>
+          </div>
           </div>
         </section>
 

@@ -84,8 +84,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--caramel);outline-of
 /* how it works */
 .how{border-top:1px solid var(--line);padding:48px 0}
 .how h2{font-size:clamp(28px,4vw,40px);margin-bottom:22px}
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.howgrid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;align-items:center}
+@media(max-width:760px){.howgrid{grid-template-columns:minmax(0,1fr);gap:28px}}
+.vid{margin:0;justify-self:center;width:min(340px,100%)}
+.vid video{display:block;width:100%;aspect-ratio:9/16;border-radius:28px;background:#2b1a0f;box-shadow:0 24px 50px #2b1a0f40}
+.vid figcaption{text-align:center;font-size:14px;color:var(--mute);margin-top:10px;font-weight:600}
+.fine a{color:var(--acc);font-weight:700}
 .step{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
 .step b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-family:var(--display);margin-bottom:10px}
 .step h3{font-size:20px;margin-bottom:6px}
