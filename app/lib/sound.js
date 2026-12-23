@@ -1,5 +1,5 @@
-// Browser-only fart engine. Builds each fart sample by modelling what actually happens:
-// irregular "flaps" (pulses) with wandering pitch, a body resonance, wet bubbles and breath noise.
+// Browser-only fart engine. Builds each fart from puffs of turbulent air through a flapping
+// valve. If a fart has a real recording ("file" in catalog.js) that plays instead.
 import { findFart, findTune } from "./catalog";
 
 let ctx;
@@ -21,52 +21,77 @@ function rng(seed) {
 }
 
 export function renderFart(c, p, seed = 7) {
-  // Model: a smooth "flapping" source (like lips buzzing), shaped by two soft body
-  // resonances, heavily low-passed, with wobbling pitch, flutter, sputter gaps and
-  // wet splatter. No hard clicks, so it sounds round rather than buzzy.
-  const sr = c.sampleRate, n = Math.floor(sr * (p.dur + 0.12)), r = rng(seed);
+  // Model: a fart is air forced through a flapping valve. Each flap releases a puff of
+  // TURBULENT air (noise), not a clean tone. Pitch follows the pressure (it sags as it
+  // runs out), every flap is a bit different in timing and strength, the valve sometimes
+  // double-flaps (that "rattle"), and it sputters out at the end. Then a body cavity
+  // colours it and we keep it in the range phone speakers can actually play.
+  const sr = c.sampleRate, n = Math.floor(sr * (p.dur + 0.15)), r = rng(seed);
   const buf = c.createBuffer(1, n, sr), d = buf.getChannelData(0);
-  const smooth = (rate) => { let v = 0, tgt = 0, k = 0; const step = Math.max(1, Math.floor(sr / rate));
-    return () => { if (k++ % step === 0) tgt = r() * 2 - 1; v += (tgt - v) * (rate * 2 / sr); return v; }; };
-  const wander = smooth(9), flutter = smooth(18), widthWob = smooth(25);
-  const v1 = 4 + r() * 3, v2 = 7 + r() * 4;
-  // biquad helpers
-  const bq = (type, f, q) => { const w = 2 * Math.PI * f / sr, a = Math.sin(w) / (2 * q), cs = Math.cos(w);
+  const g = () => (r() + r() + r() - 1.5) / 1.5; // roughly gaussian, -1..1
+  const bq = (type, f, q) => { const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, a = Math.sin(w) / (2 * q), cs = Math.cos(w);
     let b0, b1, b2, a0 = 1 + a, a1 = -2 * cs, a2 = 1 - a;
     if (type === "bp") { b0 = a; b1 = 0; b2 = -a; } else if (type === "lp") { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; } else { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; }
     b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0; let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
     return (x) => { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; };
-  const f1 = bq("bp", p.res, 2.2), f2 = bq("bp", p.res * 2.4, 3), lp1 = bq("lp", 1700 + p.wet * 1200, 0.7), lp2 = bq("lp", 2300 + p.wet * 1200, 0.7),
-        hp = bq("hp", Math.min(150, p.f0 * 1.6), 0.9), hp2 = bq("hp", Math.min(150, p.f0 * 1.6), 0.9), nb = bq("bp", 420 + r() * 300, 1.2), br = bq("lp", 500, 0.7);
-  // sputter gate: smooth on/off
-  let gate = 1, gateTarget = 1, gateHold = 0;
-  let phase = 0, width = 0.5, splat = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / sr, x = Math.min(1, t / p.dur);
-    let env = Math.min(1, t / 0.03) * (x > 0.65 ? Math.pow(Math.max(0, 1 - (x - 0.65) / 0.35), 1.4) : 1);
-    if (t > p.dur) env = 0;
-    if (--gateHold <= 0) { gateTarget = r() < p.sputter * 0.6 ? 0 : 1; gateHold = Math.floor(sr * (gateTarget ? 0.04 + r() * 0.12 : 0.02 + r() * 0.06)); }
-    gate += (gateTarget - gate) * 0.004;
-    const vib = p.jitter * (0.5 * wander() + 0.18 * Math.sin(2 * Math.PI * v1 * t) + 0.12 * Math.sin(2 * Math.PI * v2 * t));
-    const f = p.f0 * (1 + (p.end - 1) * x) * (1 + vib);
-    phase += f / sr;
-    if (phase >= 1) { phase -= 1; width = 0.3 + 0.1 * widthWob() + p.wet * 0.1 * (r() - 0.5); }
-    const src = phase < width ? 0.5 - 0.5 * Math.cos(2 * Math.PI * phase / width) : 0;
-    const amp = env * gate * (0.82 + 0.18 * flutter());
-    let s = (src - 0.3) * amp;
-    s = f1(s) * 1.5 + f2(s) * 1.2 + s * 0.15;
-    // wet splatter: short soft noise bursts
-    if (splat <= 0 && r() < p.wet * 22 / sr * 10) splat = Math.floor(sr * (0.006 + r() * 0.02));
-    if (splat > 0) { s += nb(r() * 2 - 1) * 0.9 * amp * p.wet; splat--; } else nb(0);
-    s += br(r() * 2 - 1) * 0.25 * amp * (0.3 + p.wet);
-    d[i] = hp2(hp(lp2(lp1(s))));
+
+  // pressure envelope: quick push, a slow sag, a wobble, then it runs out
+  const press = (t) => {
+    const x = t / p.dur;
+    if (x >= 1) return 0;
+    const atk = Math.min(1, t / 0.02);
+    const sag = p.steady ? 1 : 1 - 0.35 * x;
+    const tail = x > 0.7 ? Math.pow(1 - (x - 0.7) / 0.3, 1.2) : 1;
+    return atk * sag * tail * (1 + 0.08 * Math.sin(2 * Math.PI * 5.3 * t));
+  };
+
+  const src = new Float32Array(n);
+  let t = 0.004, hold = 0;
+  while (t < p.dur) {
+    const P = press(t);
+    // pitch follows pressure, plus per-flap jitter
+    let f = p.f0 * (p.steady ? 1 : 0.7 + 0.45 * P) * (1 + (p.end - 1) * (t / p.dur)); // symphony notes stay in tune
+    let period = (1 / f) * (1 + p.jitter * (p.steady ? 0.3 : 0.9) * g());
+    // sputter: low pressure or bad luck = a gap
+    if (hold > 0) { hold -= period; t += period; continue; }
+    if (r() < p.sputter * 0.18 + (P < 0.25 ? 0.25 : 0)) { hold = 0.015 + r() * 0.07 * (1 + p.sputter); }
+    const start = Math.floor(t * sr), len = Math.max(8, Math.floor(period * sr));
+    const amp = P * (1 + (0.35 + p.wet * 0.3) * g());          // shimmer: each flap differs
+    const width = Math.min(0.8, 0.35 + 0.15 * g() + p.wet * 0.15); // how long the valve stays open
+    const rattle = r() < 0.12 + p.wet * 0.2;                       // double flap
+    for (let k = 0; k < len && start + k < n; k++) {
+      const ph = k / len;
+      let open = ph < width ? Math.sin(Math.PI * ph / width) : 0;
+      if (rattle && ph > 0.55 && ph < 0.8) open += 0.5 * Math.sin(Math.PI * (ph - 0.55) / 0.25);
+      const air = (r() * 2 - 1) * open;                 // turbulent puff
+      const pop = open * open;                           // the "flap" itself
+      src[start + k] += amp * (air * (0.6 + p.wet * 0.25) + pop * 0.6);
+    }
+    t += period;
   }
-  // tiny room: a few soft reflections so it sounds like it happened somewhere
-  const taps = [[0.011, 0.22], [0.023, 0.14], [0.037, 0.09], [0.053, 0.05]];
-  for (let i = n - 1; i >= 0; i--) for (const [dt, g] of taps) { const k = i - Math.floor(dt * sr); if (k >= 0) d[i] += d[k] * g; }
+
+  // wet: little bubbly splats on top
+  const splats = Math.floor(p.wet * 45 * p.dur);
+  for (let b = 0; b < splats; b++) {
+    const bt = r() * p.dur * 0.95, L = Math.floor(sr * (0.004 + r() * 0.012)), st = Math.floor(bt * sr), A = press(bt) * (0.4 + r() * 0.6);
+    for (let k = 0; k < L && st + k < n; k++) src[st + k] += A * (r() * 2 - 1) * Math.sin(Math.PI * k / L);
+  }
+
+  // body cavity + phone-friendly band
+  const r1 = bq("bp", p.res, 1.6), r2 = bq("bp", p.res * 2.1, 2.5), r3 = bq("bp", p.res * 0.55, 1.2),
+        lp1 = bq("lp", 1500 + p.wet * 1500, 0.7), lp2 = bq("lp", 2600 + p.wet * 1200, 0.6),
+        hp1 = bq("hp", Math.max(150, Math.min(190, p.f0 * 2)), 0.8), hp2 = bq("hp", Math.max(150, Math.min(190, p.f0 * 2)), 0.8);
+  for (let i = 0; i < n; i++) {
+    const x = src[i];
+    let y = r1(x) * 1.4 + r2(x) * 0.7 + r3(x) * 0.9 + x * 0.25;
+    d[i] = hp2(hp1(lp2(lp1(y))));
+  }
+  // a little room so it sounds like it happened somewhere
+  const taps = [[0.009, 0.2], [0.021, 0.12], [0.034, 0.07]];
+  for (let i = n - 1; i >= 0; i--) for (const [dt, gn] of taps) { const k = i - Math.floor(dt * sr); if (k >= 0) d[i] += d[k] * gn; }
   let peak = 0;
   for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
-  for (let i = 0; i < n; i++) d[i] = Math.tanh((d[i] / (peak || 1)) * 1.3) * 0.88;
+  for (let i = 0; i < n; i++) d[i] = Math.tanh((d[i] / (peak || 1)) * 1.5) * 0.9;
   return buf;
 }
 
@@ -106,8 +131,8 @@ const hz = (name) => {
 export async function playSymphony(id, { onNote, maxNotes } = {}) {
   const c = audio(), tune = findTune(id); if (!tune) return 0;
   const leadBase = 131, bassBase = 55;
-  const lead = cache.get("lead") || renderFart(c, { f0: leadBase, dur: 1.6, jitter: 0.04, wet: 0.05, res: 650, end: 1, sputter: 0 }, 11);
-  const bass = cache.get("bass") || renderFart(c, { f0: bassBase, dur: 2.2, jitter: 0.06, wet: 0.1, res: 360, end: 1, sputter: 0 }, 23);
+  const lead = cache.get("lead") || renderFart(c, { f0: leadBase, dur: 2.4, jitter: 0.04, wet: 0.05, res: 650, end: 1, sputter: 0, steady: true }, 11);
+  const bass = cache.get("bass") || renderFart(c, { f0: bassBase, dur: 2.4, jitter: 0.06, wet: 0.1, res: 360, end: 1, sputter: 0, steady: true }, 23);
   cache.set("lead", lead); cache.set("bass", bass);
   const finale = await sample(c, findFart("thunder"));
   const beat = 60 / tune.bpm, bus = out(c, 0.9), notes = tune.notes.slice(0, maxNotes || tune.notes.length);
