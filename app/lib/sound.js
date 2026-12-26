@@ -1,6 +1,6 @@
 // Browser-only fart engine. Builds each fart from puffs of turbulent air through a flapping
 // valve. If a fart has a real recording ("file" in catalog.js) that plays instead.
-import { findFart, findTune } from "./catalog";
+import { findFart, findTune, SYMPHONY } from "./catalog";
 
 let ctx;
 const cache = new Map();
@@ -130,26 +130,41 @@ const hz = (name) => {
 // Returns total length in seconds.
 export async function playSymphony(id, { onNote, maxNotes } = {}) {
   const c = audio(), tune = findTune(id); if (!tune) return 0;
-  const leadBase = 131, bassBase = 55;
-  const lead = cache.get("lead") || renderFart(c, { f0: leadBase, dur: 2.4, jitter: 0.04, wet: 0.05, res: 650, end: 1, sputter: 0, steady: true }, 11);
-  const bass = cache.get("bass") || renderFart(c, { f0: bassBase, dur: 2.4, jitter: 0.06, wet: 0.1, res: 360, end: 1, sputter: 0, steady: true }, 23);
-  cache.set("lead", lead); cache.set("bass", bass);
+  const leadFart = findFart(SYMPHONY.lead), bassFart = findFart(SYMPHONY.bass);
+  const real = !!(leadFart?.file && bassFart?.file);
+  // Real recordings: each note is a short pitched pop from the recording, and long notes
+  // become a quick roll of pops (farts don't sustain). Otherwise fall back to generated ones.
+  let lead, bass, leadBase, bassBase;
+  if (real) {
+    lead = await sample(c, leadFart); bass = await sample(c, bassFart);
+    leadBase = SYMPHONY.leadHz; bassBase = SYMPHONY.bassHz;
+  } else {
+    leadBase = 131; bassBase = 55;
+    lead = cache.get("lead") || renderFart(c, { f0: leadBase, dur: 2.4, jitter: 0.04, wet: 0.05, res: 650, end: 1, sputter: 0, steady: true }, 11);
+    bass = cache.get("bass") || renderFart(c, { f0: bassBase, dur: 2.4, jitter: 0.06, wet: 0.1, res: 360, end: 1, sputter: 0, steady: true }, 23);
+    cache.set("lead", lead); cache.set("bass", bass);
+  }
   const finale = await sample(c, findFart("thunder"));
   const beat = 60 / tune.bpm, bus = out(c, 0.9), notes = tune.notes.slice(0, maxNotes || tune.notes.length);
-  const play = (buf, rate, at, len, vol) => {
+  const play = (buf, rate, at, len, vol, offset = 0) => {
     const s = c.createBufferSource(), g = c.createGain();
     s.buffer = buf; s.playbackRate.value = rate;
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.015);
-    g.gain.setValueAtTime(vol, at + Math.max(0.02, len - 0.05)); g.gain.linearRampToValueAtTime(0, at + len);
-    s.connect(g); g.connect(bus); s.start(at); s.stop(at + len + 0.02);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.01);
+    g.gain.setValueAtTime(vol, at + Math.max(0.02, len - 0.04)); g.gain.linearRampToValueAtTime(0, at + len);
+    s.connect(g); g.connect(bus); s.start(at, offset); s.stop(at + len + 0.02);
   };
+  const POP = 0.2; // seconds of the recording used per lead pop
   const t0 = c.currentTime + 0.1;
   let t = t0, beats = 0;
   notes.forEach(([n, b], i) => {
-    const len = b * beat;
-    play(lead, hz(n) / (leadBase * 2), t, len * 0.92, 0.8); // lead is written an octave up from the sample
+    const len = b * beat, rate = hz(n) / (leadBase * 2); // tunes are written an octave above the fart
+    if (real) {
+      const step = Math.max(POP * 0.9, beat * 0.5);
+      for (let k = 0; k === 0 || k * step < len - 0.05; k++) play(lead, rate, t + k * step, Math.min(POP / rate, len - k * step) * 0.95, k ? 0.7 : 0.9);
+    } else play(lead, rate, t, len * 0.92, 0.8);
     const bar = Math.floor(beats / 4);
-    if (!maxNotes && beats % 4 === 0 && tune.bass[bar]) play(bass, hz(tune.bass[bar]) / bassBase, t, beat * 2, 0.7);
+    if (!maxNotes && beats % 4 === 0 && tune.bass[bar])
+      play(bass, hz(tune.bass[bar]) / bassBase, t, real ? 0.45 : beat * 2, real ? 0.55 : 0.7, real ? 0.05 : 0);
     if (onNote) setTimeout(() => onNote(i, notes.length), (t - c.currentTime) * 1000);
     t += len; beats += b;
   });

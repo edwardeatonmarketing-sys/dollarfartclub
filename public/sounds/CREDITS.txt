@@ -1,0 +1,8 @@
+Sound sources (downloaded from Pixabay; Pixabay Content License).
+All have been trimmed, cleaned, levelled and edited for The Dollar Fart Club.
+
+classic.mp3     <- "fart 4" by apebble (Pixabay #228244)
+squeaker.mp3    <- "fart" by freesound_community (Pixabay #83471)
+thunder.mp3     <- "huge fart" by freesound_community (Pixabay #89723)
+wet.mp3         <- "wet fart" by freesound_community (Pixabay #6139)
+machinegun.mp3  <- built from #83471 and #89723 (re-pitched pops + tail)

@@ -106,7 +106,7 @@ export default function Home({ demo }) {
           </div>
         </section>
 
-        <footer><span>© The Dollar Fart Club. All sounds fake. All regret real.</span><Link href="/terms">Terms &amp; refunds</Link></footer>
+        <footer><span>© The Dollar Fart Club. Real farts. Real regret.</span><Link href="/terms">Terms &amp; refunds</Link></footer>
       </div>
     </>
   );

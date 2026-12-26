@@ -9,20 +9,23 @@ export const PRODUCTS = {
   symphony: { price: 1000, name: "1× Fart Symphony in a box", label: "Fart Symphony" },
 };
 
-// Single farts. "file" is optional: drop an MP3 into /public/sounds and set
-// file: "/sounds/classic.mp3" to use a real recording instead of the generated one.
+// Single farts. "file" is the real recording in /public/sounds. If it ever fails to load,
+// the generated version ("synth") plays instead.
 export const FARTS = [
-  { id: "classic", name: "The Classic", blurb: "Honest. Reliable. Brown.", word: "PFFFRT!",
+  { id: "classic", file: "/sounds/classic.mp3", name: "The Classic", blurb: "Honest. Reliable. Brown.", word: "PFFFRT!",
     synth: { f0: 88, dur: 1.0, jitter: 0.12, wet: 0.12, res: 420, end: 0.8, sputter: 0.03 } },
-  { id: "squeaker", name: "The Squeaker", blurb: "High, tight, guilty.", word: "PWEEEP!",
+  { id: "squeaker", file: "/sounds/squeaker.mp3", name: "The Squeaker", blurb: "High, tight, guilty.", word: "PWEEEP!",
     synth: { f0: 240, dur: 0.6, jitter: 0.07, wet: 0, res: 900, end: 1.3, sputter: 0 } },
-  { id: "thunder", name: "The Thunder", blurb: "Rattles windows.", word: "BRRRAAAP!",
+  { id: "thunder", file: "/sounds/thunder.mp3", name: "The Thunder", blurb: "Rattles windows.", word: "BRRRAAAP!",
     synth: { f0: 66, dur: 2.3, jitter: 0.2, wet: 0.18, res: 380, end: 0.7, sputter: 0.05 } },
-  { id: "wet", name: "The Wet One", blurb: "Regret, audibly.", word: "SPLRRRT!",
+  { id: "wet", file: "/sounds/wet.mp3", name: "The Wet One", blurb: "Regret, audibly.", word: "SPLRRRT!",
     synth: { f0: 80, dur: 1.2, jitter: 0.28, wet: 1, res: 480, end: 0.85, sputter: 0.14 } },
-  { id: "machinegun", name: "The Machine Gun", blurb: "Rapid fire. No survivors.", word: "PRT-PRT-PRT!",
+  { id: "machinegun", file: "/sounds/machinegun.mp3", name: "The Machine Gun", blurb: "Rapid fire. No survivors.", word: "PRT-PRT-PRT!",
     synth: { f0: 74, dur: 1.6, jitter: 0.15, wet: 0.1, res: 400, end: 0.9, sputter: 0.45 } },
 ];
+
+// Which recordings the symphony plays, and their rough pitch (Hz) so the tunes come out in tune.
+export const SYMPHONY = { lead: "classic", leadHz: 178, bass: "thunder", bassHz: 96 };
 
 // Symphonies: out-of-copyright tunes only. Notes are [name, beats]. "bass" is one root per bar.
 export const TUNES = [
