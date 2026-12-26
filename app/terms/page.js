@@ -6,7 +6,7 @@ export const metadata = { title: "Terms & refunds" };
 // EDIT THIS PAGE: put your own name or business name and contact email in.
 // Stripe asks for terms, a refund policy and a contact address on your site.
 export default function Terms() {
-  const email = process.env.CONTACT_EMAIL || "hello@example.com";
+  const email = process.env.CONTACT_EMAIL || "dollarfartclub@gmail.com";
   return (
     <main className="page">
       <Logo />
