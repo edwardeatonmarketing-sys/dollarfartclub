@@ -24,7 +24,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--caramel);outline-of
 .logo small{display:block;font:600 11px var(--body);color:var(--mute);letter-spacing:.02em;margin-top:3px}
 .toplinks{display:flex;gap:18px;font-weight:600;font-size:14px}
 .toplinks a{text-decoration:none;color:var(--mute);white-space:nowrap}
-@media(max-width:480px){.logo small{display:none}.toplinks{gap:12px}}
+@media(max-width:480px){.toplinks{gap:12px}}
 .toplinks a:hover{color:var(--ink)}
 .demo{background:var(--acc);color:var(--acc-ink);text-align:center;font-size:13px;font-weight:700;padding:8px 16px}
 

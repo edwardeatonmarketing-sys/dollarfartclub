@@ -14,7 +14,7 @@ export default function Logo() {
   return (
     <Link href="/" className="logo">
       <Mark />
-      <span>The Dollar Fart Club<small>EST. 2026 · MEMBERS: EVERYONE YOU KNOW</small></span>
+      <span>The Dollar Fart Club</span>
     </Link>
   );
 }
