@@ -42,6 +42,9 @@ export const saveBox = (id, box, ttl) => redis().set(`box:${id}`, box, { ex: ttl
 
 const valid = (kind, item) => PRODUCTS[kind] && (kind === "fart" ? findFart(item) : findTune(item));
 
+// Demo links sent before payments went live, which should keep working. Add any others here.
+const KEEP_DEMO = new Set(["d-fart-thunder-a-dad1", "d-symphony-jingle-a-dad2", "d-fart-classic-a-efh3"]);
+
 // Demo links look like /b/d-fart-classic-a-x7k2
 export const demoId = (kind, item, anon) => `d-${kind}-${item}-${anon ? "a" : "n"}-${newId(4)}`;
 function parseDemo(id) {
@@ -53,7 +56,7 @@ function parseDemo(id) {
 // Returns the box only if it has really been paid for. Confirms with Stripe the first time.
 export async function getPaidBox(id) {
   if (!/^[a-z0-9-]{6,48}$/.test(id)) return null;
-  if (DEMO) return parseDemo(id);
+  if (DEMO || KEEP_DEMO.has(id)) return parseDemo(id);
   const box = await redis().get(`box:${id}`);
   if (!box) return null;
   if (box.paid) return box;
