@@ -1,19 +1,38 @@
 import "server-only";
 import Stripe from "stripe";
 import { Redis } from "@upstash/redis";
+import { createClient } from "redis";
 import { randomBytes } from "crypto";
 import { PRODUCTS, findFart, findTune } from "./catalog";
 
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const REDIS_TCP = process.env.REDIS_URL || process.env.KV_URL; // plain Redis connection string
 
 // DEMO mode: runs with no Stripe and no database. Nobody pays, and the box details
 // travel inside the link. It switches off by itself once both are set up.
-export const DEMO = !(process.env.STRIPE_SECRET_KEY && REDIS_URL && REDIS_TOKEN);
+export const DEMO = !(process.env.STRIPE_SECRET_KEY && ((REDIS_URL && REDIS_TOKEN) || REDIS_TCP));
 
 let _stripe, _redis;
 export const stripe = () => (_stripe ||= new Stripe(process.env.STRIPE_SECRET_KEY));
-export const redis = () => (_redis ||= new Redis({ url: REDIS_URL, token: REDIS_TOKEN }));
+// One small interface over either Upstash (REST) or a plain Redis connection (REDIS_URL).
+let _tcp;
+async function tcp() {
+  if (!_tcp) {
+    _tcp = createClient({ url: REDIS_TCP, socket: { connectTimeout: 5000 } });
+    _tcp.on("error", (e) => console.error("redis", e.message));
+    await _tcp.connect();
+  }
+  return _tcp;
+}
+export const redis = () => {
+  if (REDIS_URL && REDIS_TOKEN) return (_redis ||= new Redis({ url: REDIS_URL, token: REDIS_TOKEN }));
+  return {
+    async get(k) { const v = await (await tcp()).get(k); return v ? JSON.parse(v) : null; },
+    async set(k, v, o) { return (await tcp()).set(k, JSON.stringify(v), o?.ex ? { EX: o.ex } : undefined); },
+    async lpush(k, v) { return (await tcp()).lPush(k, v); },
+  };
+};
 
 const ABC = "abcdefghijkmnpqrstuvwxyz23456789"; // no look-alike characters
 export const newId = (len = 9) => [...randomBytes(len)].map((b) => ABC[b % ABC.length]).join("");
